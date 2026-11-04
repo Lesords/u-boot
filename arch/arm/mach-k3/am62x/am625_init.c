@@ -141,6 +141,94 @@ static __maybe_unused void rtc_erratumi2327_init(void)
 	writel(K3RTC_KICK1_UNLOCK_VALUE, REG_K3RTC_KICK1);
 }
 
+
+/*
+ * BBW2 bring-up diagnostic: minimal DDR data-path pattern check.
+ * Probes four scratch regions (all below 0x90000000, away from the
+ * secure carve-outs) with fixed patterns and address-as-data words.
+ * Must run before SPL relocates anything into DDR.
+ */
+static void __maybe_unused bbw2_ddr_check(void)
+{
+	const unsigned long regions[4] = { 0x80000000, 0x82000000,
+					   0x85000000, 0x89000000 };
+	const u32 patterns[5] = { 0xAAAAAAAA, 0x55555555,
+				  0xA5A5A5A5, 0xFFFFFFFF, 0x00000000 };
+	volatile u32 *base = (volatile u32 *)0x80000000;
+	u32 bitfail[32];
+	int r, i, w, b, pass, bad = 0;
+
+	for (b = 0; b < 32; b++)
+		bitfail[b] = 0;
+
+	/* 3 遍重复：断线类故障三遍特征完全一致，时序/接触边际类会变 */
+	for (pass = 1; pass <= 3; pass++) {
+		int pass_bad = 0;
+
+		for (r = 0; r < 4; r++) {
+			volatile u32 *p = (volatile u32 *)regions[r];
+			int region_fail = 0;
+
+			/* 5 组固定模式 */
+			for (i = 0; i < 5; i++) {
+				for (w = 0; w < 256; w++)
+					p[w] = patterns[i];
+				for (w = 0; w < 256; w++) {
+					u32 got = p[w];
+					if (got != patterns[i]) {
+						u32 diff = got ^ patterns[i];
+						for (b = 0; b < 32; b++)
+							if (diff & BIT(b))
+								bitfail[b]++;
+						region_fail = 1;
+					}
+				}
+			}
+
+			/* 逐位走 1 和走 0 */
+			for (b = 0; b < 32; b++) {
+				u32 v = BIT(b);
+				p[0] = v;  if (p[0] != v) bitfail[b]++;
+				p[0] = ~v; if (p[0] != (u32)~v) bitfail[b]++;
+			}
+
+			printf("DDR check 0x%08lx: %s\n", regions[r],
+			       region_fail ? "FAIL" : "ok");
+			pass_bad += region_fail;
+		}
+
+		/* 地址位逐一别名检测：基址放哨兵，向 base|(1<<bit) 写标记，
+		 * 若基址被改写说明该地址位没起作用（写串扰到基址） */
+		*base = 0xDEADBEEF;
+		for (b = 20; b <= 28; b++) {
+			volatile u32 *q =
+				(volatile u32 *)(0x80000000 + BIT(b));
+			u32 got;
+
+			*q = 0xB0B00000u | (u32)b;
+			got = *base;
+			if (got != 0xDEADBEEF) {
+				printf("ADDR bit %d: DEAD (base=%08x)\n",
+				       b, got);
+				pass_bad++;
+				*base = 0xDEADBEEF;
+			}
+		}
+
+		printf("pass %d/3: %s\n", pass, pass_bad ? "FAIL" : "ok");
+		bad += pass_bad;
+	}
+
+	printf("DDR CHECK: %s\n", bad ? "FAIL" : "PASS");
+	if (bad) {
+		printf("DDR 失败位分布(bit:次数): ");
+		for (b = 0; b < 32; b++)
+			if (bitfail[b])
+				printf("DQ%d:%d ", b, bitfail[b]);
+		printf("\n");
+	}
+}
+
 void board_init_f(ulong dummy)
 {
 	struct udevice *dev;
@@ -254,6 +342,22 @@ void board_init_f(ulong dummy)
 		if (ret)
 			panic("DRAM init failed: %d\n", ret);
 	}
+
+	/*
+	 * BBW2 bring-up diagnostic: DDR data-path pattern check.
+	 * Runs right after DDRSS init, before anything (gd/stack) is
+	 * relocated into DDR and before the cache is enabled, so the
+	 * test itself lives entirely in SRAM. Prints one PASS/FAIL
+	 * line per probed region. Safe to remove once DDR is stable.
+	 *
+	 * R5 only: on A53 the ATF-region firewall (EN|LOCK from the
+	 * tispl FIT ti-secure processing) already protects 0x80000000,
+	 * writing test patterns there aborts the bus before the first
+	 * printf can go out.
+	 */
+	if (IS_ENABLED(CONFIG_CPU_V7R))
+		bbw2_ddr_check();
+
 	spl_enable_cache();
 
 	k3_fix_rproc_clock("/a53@0");
