@@ -86,10 +86,11 @@
 	sdio_pwrseq: sdio-pwrseq {
 		/* CC3301 模组 WL_EN（球 U23=GPIO0_37，经 SN74AVC4T245 电平转换到模组 WL_RST） */
 		compatible = "mmc-pwrseq-simple";
+		bootph-all;
 		pinctrl-names = "default";
 		pinctrl-0 = <&wlan_en_pins_default>;
-		post-power-on-delay-ms = <10>;
-		power-off-delay-us = <80>;
+		post-power-on-delay-ms = <500>;
+		power-off-delay-us = <200>;
 		reset-gpios = <&main_gpio0 37 GPIO_ACTIVE_LOW>;
 	};
 
@@ -229,8 +230,11 @@
 	};
 
 	wlan_en_pins_default: wlan-en-default-pins {
+		bootph-all;
 		pinctrl-single,pins = <
-			AM62X_IOPAD(0x0098, PIN_OUTPUT, 7) /* (U23) WL_EN.GPIO0_37 */
+			/* 上电下拉确保 WL_EN=低（模组 hold 在复位），
+			 * bootph-all 让 SPL 阶段就应用此配置 */
+			AM62X_IOPAD(0x0098, PIN_OUTPUT_PULLDOWN, 7) /* (U23) WL_EN.GPIO0_37 */
 		>;
 	};
 
@@ -424,6 +428,16 @@
 		bootph-all;
 		compatible = "ti,tps65219";
 		reg = <0x30>;
+
+		/* 对齐内核树：bypass 轨 + 固定约束注册时要读输入 supply（根因 4），
+		 * 缺 ldo1-supply 曾致 U-Boot 内置 dtb 兜底启动时 -EINVAL 拖垮 PMIC */
+		buck1-supply = <&vsys_5v0>;
+		buck2-supply = <&vsys_5v0>;
+		buck3-supply = <&vsys_5v0>;
+		ldo1-supply = <&vdd_3v3>;
+		ldo2-supply = <&buck2_reg>;
+		ldo3-supply = <&vdd_3v3>;
+		ldo4-supply = <&vdd_3v3>;
 
 		pinctrl-names = "default";
 		pinctrl-0 = <&pmic_irq_pins_default>;
