@@ -645,17 +645,15 @@
 };
 
 &sdhci0 {
-	/* 16GB eMMC，8bit */
+	/* 16GB eMMC，8bit。HS200 已恢复（对齐内核 675e21a7b）：
+	 * EMMC_RSTN pad 不再被驱动后，RST_n 随 SoC 复位正常传播，
+	 * 热复位后 eMMC 干净重来，无 tuned 残留，禁用保险带撤除。
+	 * 注意：SD 启动产品的主路径不摸 eMMC，此配置仅影响 U-Boot
+	 * 主动访问 eMMC 的场景（回落启动/UMS/flasher）。 */
 	bootph-all;
 	non-removable;
 	pinctrl-names = "default";
 	pinctrl-0 = <&emmc_pins_default>;
-	/* 禁 HS200（SoC dtsi 默认 mmc-hs200-1_8v）：本卡 RST_n_FUNCTION
-	 * 已被永久禁用（OTP 烧死 0x02），热复位后无法靠 RST_n 回到 legacy。
-	 * HS200 的 tuned 采样点在低速下失效，ROM 重新枚举会失败。
-	 * 限 52MHz 走 DDR52/HS，无 tuning，warm reset 后 ROM 可直接读。
-	 */
-	max-frequency = <52000000>;
 	status = "okay";
 };
 
