@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0+
 #include <asm/io.h>
+#include <asm/global_data.h>
+#include <init.h>
+#include <linux/types.h>
 #include <asm/arch/hardware.h>
 #include <asm/arch/am62_spl.h>
 
@@ -141,3 +144,25 @@ const char *get_reset_reason(void)
 
 	return "UNKNOWN";
 }
+
+#ifdef CONFIG_ARM64
+phys_addr_t board_get_usable_ram_top(phys_size_t total_size)
+{
+	phys_addr_t top = gd->ram_top;
+
+	/*
+	 * Top-of-RAM allocations (page tables, relocated code, malloc
+	 * in both SPL and U-Boot proper) must not overlap the OP-TEE
+	 * reserved region 0x9e800000..0xa0000000: k3's enable_caches()
+	 * marks it PTE_TYPE_FAULT, so anything living there dies right
+	 * after mmu_enable(). Small-DRAM boards (512M: top=0xa0000000)
+	 * allocate straight into it; 2G (top=0x100000000) never hits
+	 * the condition. Push top below wkup_r5 DMA (0x9db00000).
+	 * Lives in boot.c (obj-y): am625_init.c is SPL-only.
+	 */
+	if (top > 0x9e800000 && top - 0x20000 < 0xa0000000)
+		top = 0x9db00000;
+
+	return top;
+}
+#endif

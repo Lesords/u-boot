@@ -38,11 +38,11 @@
 		stdout-path = "serial2:115200n8";
 	};
 
-	memory@80000000 {
+	memory: memory@80000000 {
 		bootph-pre-ram;
 		device_type = "memory";
-		/* 2G RAM (三星 K4AAG165WA-BCWE 16Gbit DDR4，与 BeaglePlay 同料号) */
-		reg = <0x00000000 0x80000000 0x00000000 0x80000000>;
+		/* 512M RAM（K4A4G165WF 4Gbit DDR4，错焊设备；单一产品线，2026-11-10） */
+		reg = <0x00000000 0x80000000 0x00000000 0x20000000>;
 	};
 
 	reserved-memory {
