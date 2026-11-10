@@ -155,12 +155,14 @@
 	leds {
 		bootph-all;
 		compatible = "gpio-leds";
+		pinctrl-names = "default";
+		pinctrl-0 = <&led_pins_default>;
 
-		/* 与 BeaglePlay 同 GPIO 分配（原理图 E25/G24/F25/F24） */
+		/* 与 BeaglePlay 同 GPIO 分配（原理图 E25/G24/F25/F24）。
+		 * 实物为高有效（GPIO 高=亮），默认全灭。 */
 		led-0 {
 			bootph-all;
 			gpios = <&main_gpio0 3 GPIO_ACTIVE_HIGH>;
-			linux,default-trigger = "heartbeat";
 			function = LED_FUNCTION_HEARTBEAT;
 			default-state = "off";
 		};
@@ -168,21 +170,22 @@
 		led-1 {
 			bootph-all;
 			gpios = <&main_gpio0 4 GPIO_ACTIVE_HIGH>;
-			linux,default-trigger = "disk-activity";
 			function = LED_FUNCTION_DISK_ACTIVITY;
-			default-state = "keep";
+			default-state = "off";
 		};
 
 		led-2 {
 			bootph-all;
 			gpios = <&main_gpio0 5 GPIO_ACTIVE_HIGH>;
 			function = LED_FUNCTION_CPU;
+			default-state = "off";
 		};
 
 		led-3 {
 			bootph-all;
 			gpios = <&main_gpio0 6 GPIO_ACTIVE_HIGH>;
 			function = LED_FUNCTION_LAN;
+			default-state = "off";
 		};
 	};
 

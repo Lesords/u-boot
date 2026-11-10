@@ -7,22 +7,25 @@
 #include "k3-binman.dtsi"
 
 / {
-	/* 上电点亮 USR LED 作为生命指示 */
+	/* USR LED 默认全灭（高有效）；需要生命指示时再打开 */
 	leds {
+		pinctrl-names = "default";
+		pinctrl-0 = <&led_pins_default>;
+
 		led-0 {
-			default-state = "on";
+			default-state = "off";
 		};
 
 		led-1 {
-			default-state = "on";
+			default-state = "off";
 		};
 
 		led-2 {
-			default-state = "on";
+			default-state = "off";
 		};
 
 		led-3 {
-			default-state = "on";
+			default-state = "off";
 		};
 	};
 };
