@@ -574,6 +574,18 @@
 			"EXP_SW_SEL4", "EXP_SW_SEL5", "EXP_SW_SEL6", "EXP_SW_SEL7",
 			"EXP_SW_SEL8", "EXP_SW_SEL9", "EXP_SW_SEL10", "EXP_SW_SEL11",
 			"EXP_SW_SEL12", "EXP_SW_SEL13";
+
+		/* MCASP0→IT6263 音频路由选通（SEL13）：U25/TMUX1574 四通道
+		 * D=SoC MCASP0、SA=HDMI 侧、SB=排针（符号引脚名 pstchip 实测）。
+		 * SEL=0 选 SA 侧为 TI TMUX 家族惯例——预测值，待台架通断复测：
+		 * gpioset 12=0 后量 R306(B20/D1 网络)↔R33 靠 U25 侧(S1A/HDMI
+		 * 网络)，导通即成立；不导通则翻 output-high。
+		 * sound 声卡物理连通依赖此 hog；GPIO overlay 只占 line0~11 不冲突。 */
+		mcasp0-hdmi-route {
+			gpio-hog;
+			gpios = <12 GPIO_ACTIVE_HIGH>;
+			output-low;
+		};
 	};
 };
 
